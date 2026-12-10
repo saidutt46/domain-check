@@ -236,7 +236,12 @@ impl DomainCheckServer {
     }
 
     #[tool(
-        description = "Check if a single domain name is available for registration. Set check_for_sale to also detect taken domains advertised for sale (RFC 10023)."
+        description = "Check if a single domain name is available for registration. Set check_for_sale to also detect taken domains advertised for sale (RFC 10023).",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
     )]
     async fn check_domain(
         &self,
@@ -256,7 +261,12 @@ impl DomainCheckServer {
     }
 
     #[tool(
-        description = "Check availability of multiple domain names concurrently. Max 500 domains per call. Set check_for_sale to detect taken domains advertised for sale (RFC 10023)."
+        description = "Check availability of multiple domain names concurrently. Max 500 domains per call. Set check_for_sale to detect taken domains advertised for sale (RFC 10023).",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
     )]
     async fn check_domains(
         &self,
@@ -287,7 +297,12 @@ impl DomainCheckServer {
     }
 
     #[tool(
-        description = "Check a base name across all TLDs in a preset (e.g. \"startup\", \"tech\", \"popular\"). Use list_presets to see available presets. Set check_for_sale to detect taken domains advertised for sale (RFC 10023)."
+        description = "Check a base name across all TLDs in a preset (e.g. \"startup\", \"tech\", \"popular\"). Use list_presets to see available presets. Set check_for_sale to detect taken domains advertised for sale (RFC 10023).",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
     )]
     async fn check_with_preset(
         &self,
@@ -324,7 +339,12 @@ impl DomainCheckServer {
     }
 
     #[tool(
-        description = "Generate domain name candidates from patterns and optional prefixes/suffixes. Pattern syntax: \\d = digit (0-9), \\w = letter (a-z) or hyphen, ? = any of the above."
+        description = "Generate domain name candidates from patterns and optional prefixes/suffixes. Pattern syntax: \\d = digit (0-9), \\w = letter (a-z) or hyphen, ? = any of the above.",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
     )]
     async fn generate_names(
         &self,
@@ -357,7 +377,14 @@ impl DomainCheckServer {
         }
     }
 
-    #[tool(description = "List all available TLD presets and the TLDs they contain")]
+    #[tool(
+        description = "List all available TLD presets and the TLDs they contain",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
+    )]
     async fn list_presets(&self) -> String {
         let preset_names = get_available_presets();
         let presets: Vec<PresetInfo> = preset_names
@@ -372,7 +399,12 @@ impl DomainCheckServer {
     }
 
     #[tool(
-        description = "Get detailed registration information for a domain (registrar, dates, nameservers, status, and RFC 10023 for-sale info if published)"
+        description = "Get detailed registration information for a domain (registrar, dates, nameservers, status, and RFC 10023 for-sale info if published)",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
     )]
     async fn domain_info(
         &self,
@@ -852,6 +884,30 @@ mod tests {
         let server = DomainCheckServer::new();
         let tools = server.tool_router.list_all();
         assert_eq!(tools.len(), 6, "Expected 6 tools, got {}", tools.len());
+    }
+
+    #[test]
+    fn test_every_tool_is_annotated_read_only() {
+        // Every tool only looks domains up, which is what the README's "Tool annotations" table says.
+        let server = DomainCheckServer::new();
+        for tool in server.tool_router.list_all() {
+            let a = tool
+                .annotations
+                .unwrap_or_else(|| panic!("{} has no annotations", tool.name));
+            assert_eq!(a.read_only_hint, Some(true), "{}: readOnlyHint", tool.name);
+            assert_eq!(
+                a.destructive_hint,
+                Some(false),
+                "{}: destructiveHint",
+                tool.name
+            );
+            assert_eq!(
+                a.idempotent_hint,
+                Some(true),
+                "{}: idempotentHint",
+                tool.name
+            );
+        }
     }
 
     fn for_sale_result(domain: &str) -> DomainResult {
